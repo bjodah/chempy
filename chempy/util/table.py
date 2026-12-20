@@ -110,7 +110,7 @@ def render_tex_to_pdf(contents, texfname, pdffname, output_dir, save):
                     shutil.rmtree(output_dir)
             else:
                 # interpret path to copy pdf to.
-                if not os.path.samefile(pdfpath, save):
+                if not os.path.exists(save) or not os.path.samefile(pdfpath, save):
                     shutil.copy(pdfpath, save)
 
 
@@ -263,7 +263,8 @@ def rsys2table(
     if table_template_dict is None:
         table_template_dict = defaults
     else:
-        for k, v in defaults:
+        table_template_dict = dict(table_template_dict)
+        for k, v in defaults.items():
             if k not in table_template_dict:
                 table_template_dict[k] = v
 
@@ -340,7 +341,8 @@ def rsys2pdf_table(
     if doc_template_dict is None:
         doc_template_dict = defaults
     else:
-        for k, v in defaults:
+        doc_template_dict = dict(doc_template_dict)
+        for k, v in defaults.items():
             if k not in doc_template_dict:
                 doc_template_dict[k] = v
 
@@ -351,7 +353,7 @@ def rsys2pdf_table(
     contents = doc_template % doc_template_dict
 
     if isinstance(save, str) and save.endswith(".pdf"):
-        texfname = save.rstrip(".pdf") + ".tex"
+        texfname = save[:-4] + ".tex"
         pdffname = save
     else:
         texfname = "output.tex"
