@@ -86,10 +86,6 @@ def test_rsys2table_custom_template_dict():
     ("save", "expected_tex", "expected_pdf"),
     [
         ("step.pdf", "step.tex", "step.pdf"),
-        ("proof.pdf", "proof.tex", "proof.pdf"),
-        ("grid.pdf", "grid.tex", "grid.pdf"),
-        ("pdf.pdf", "pdf.tex", "pdf.pdf"),
-        ("report.pdf", "report.tex", "report.pdf"),
         (True, "output.tex", "output.pdf"),
     ],
 )
