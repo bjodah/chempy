@@ -1,6 +1,6 @@
 Unreleased
 ==========
-NIL
+- Use the corrected coefficients (Lund Myhre et al., 2003) in sulfuric_acid_density.
 
 v0.10.2 (2026-09-19)
 ====================
