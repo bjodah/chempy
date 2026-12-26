@@ -19,6 +19,10 @@ def test_sulfuric_acid_density():
     rho = sulfuric_acid_density(0.1, 298)
     assert abs(1063.8 - rho) < 0.1
 
+    # Measured at 323.15 K: doi:10.1021/acs.jced.8b00466 (data hosted by NIST TRC)
+    for w, ref in [(0.1728, 1101.934), (0.288, 1189.756), (0.4, 1282.405)]:
+        assert abs(ref - sulfuric_acid_density(w, 323.15)) < 3
+
 
 @requires("numpy")
 def test_density_from_concentration():
