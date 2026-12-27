@@ -1,6 +1,7 @@
 Unreleased
 ==========
-NIL
+- Fix ``fit_arrhenius_equation`` & ``fit_eyring_equation``: ``kerr`` was not used correctly as weights,
+  the non-linear fit was not performed, and omitting ``kerr`` raised a TypeError.
 
 v0.10.2 (2026-09-19)
 ====================
