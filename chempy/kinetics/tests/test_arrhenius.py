@@ -9,7 +9,12 @@ from chempy.chemistry import Reaction
 from chempy.util.testing import requires
 from chempy.units import units_library, allclose, default_units as u
 
-from ..arrhenius import arrhenius_equation, ArrheniusParam, ArrheniusParamWithUnits
+from ..arrhenius import (
+    arrhenius_equation,
+    ArrheniusParam,
+    ArrheniusParamWithUnits,
+    fit_arrhenius_equation,
+)
 
 
 def test_arrhenius_equation():
@@ -95,3 +100,49 @@ def test_ArrheniusParam__from_rateconst_at_T_scaled_units(backend):
     )
     assert allclose(ap.A, ref.A, rtol=1e-4)
     assert allclose(ap(T, units=u), ref.k)
+
+
+@requires("numpy", "scipy")
+@pytest.mark.parametrize("linearized", [True, False])
+def test_fit_arrhenius_equation__kerr(linearized):
+    import numpy as np
+
+    T = np.array([280.0, 290.0, 300.0, 310.0, 320.0])
+    k = arrhenius_equation(_A1, _Ea1, T)
+    k[-1] *= 2  # outlier..
+    kerr = 0.01 * k
+    kerr[-1] = 100 * k[-1]  # ..with a large uncertainty
+
+    result = fit_arrhenius_equation(T, k, kerr, linearized=linearized)
+    A, Ea = result if linearized else result[0]
+    assert abs(A - _A1) < 1e-3 * _A1
+    assert abs(Ea - _Ea1) < 1e-3 * _Ea1
+
+
+@requires("numpy", "scipy")
+@pytest.mark.parametrize("linearized", [True, False])
+def test_fit_arrhenius_equation__no_kerr(linearized):
+    import numpy as np
+
+    T = np.array([280.0, 290.0, 300.0, 310.0, 320.0])
+    k = arrhenius_equation(_A1, _Ea1, T)
+    result = fit_arrhenius_equation(T, k, linearized=linearized)
+    A, Ea = result if linearized else result[0]
+    assert abs(A - _A1) < 1e-6 * _A1
+    assert abs(Ea - _Ea1) < 1e-6 * _Ea1
+
+
+@requires("numpy", "scipy")
+def test_fit_arrhenius_equation__nonlinear():
+    import numpy as np
+
+    T = np.array([280.0, 290.0, 300.0, 310.0, 320.0])
+    k = arrhenius_equation(_A1, _Ea1, T) * np.array([1.01, 0.99, 1.005, 0.995, 1.01])
+
+    def ssr(A, Ea):
+        return np.sum((arrhenius_equation(A, Ea, T) - k) ** 2)
+
+    popt, pcov = fit_arrhenius_equation(T, k)
+    assert np.all(np.isfinite(pcov))
+    # The linearized fit minimizes the residuals of ln(k), not those of k:
+    assert ssr(*popt) < 0.9 * ssr(*fit_arrhenius_equation(T, k, linearized=True))
