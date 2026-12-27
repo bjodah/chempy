@@ -26,28 +26,28 @@ except ImportError:
 def _fit_linearized(backtransfm, lin_x, lin_y, lin_yerr):
     if len(lin_x) != len(lin_y):
         raise ValueError("k and T needs to be of equal length.")
-    if lin_yerr is not None:
+    if lin_yerr is None:
+        weights = 1
+    else:
         if len(lin_yerr) != len(lin_y):
             raise ValueError("kerr and T needs to be of equal length.")
-    lin_p, lin_vcv, lin_r2 = least_squares(lin_x, lin_y, lin_yerr)
+        weights = 1 / lin_yerr**2
+    lin_p, lin_vcv, lin_r2 = least_squares(lin_x, lin_y, weights)
     return [cb(lin_p) for cb in backtransfm]
 
 
 def _fit(T, k, kerr, func, lin_x, lin_y, backtransfm, linearized=False):
     _lin_y = lin_y(T, k)
-    if kerr is None:
-        lin_yerr = 1
-    else:
-        lin_yerr = (
-            abs(lin_y(k - kerr, T) - _lin_y) + abs(lin_y(k + kerr, T) - _lin_y)
-        ) / 2
+    # lin_y is ln(k) plus a function of T only, hence its uncertainty is kerr/k
+    lin_yerr = None if kerr is None else kerr / k
 
     lopt = _fit_linearized(backtransfm, lin_x(T, k), _lin_y, lin_yerr)
     if linearized:
         return lopt
     from scipy.optimize import curve_fit
 
-    popt, pcov = curve_fit(func, T, k, lopt, kerr)
+    # curve_fit passes the independent variable first, func expects it last
+    popt, pcov = curve_fit(lambda T, *params: func(*params, T), T, k, lopt, kerr)
     return popt, pcov
 
 
