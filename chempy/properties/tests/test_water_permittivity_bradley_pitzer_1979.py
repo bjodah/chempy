@@ -24,6 +24,19 @@ def test_water_permittivity():
     warnings.resetwarnings()
 
 
+@pytest.mark.parametrize(
+    "t_degC, P_ok, P_high, limit", [(25, 5000, 5001, 5000), (100, 2000, 2001, 2000)]
+)
+def test_water_permittivity__pressure_range(t_degC, P_ok, P_high, limit):
+    T = 273.15 + t_degC
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        water_permittivity(T, P_ok)
+        water_permittivity(T, P_high, warn=False)
+    with pytest.warns(UserWarning, match=r"pressure range \(%d bar\)" % limit):
+        water_permittivity(T, P_high)
+
+
 @requires(units_library)
 def test_water_permittivity__units():
     assert allclose(

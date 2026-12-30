@@ -78,9 +78,9 @@ def water_permittivity(
             if _any(T > T0 + 70 * K):
                 if _any(P > 2000 * bar):
                     warnings.warn("Outside pressure range (2000 bar)")
-                else:
-                    if _any(P > 5000 * bar):
-                        warnings.warn("Outside pressure range (5000 bar)")
+            else:
+                if _any(P > 5000 * bar):
+                    warnings.warn("Outside pressure range (5000 bar)")
     B = U[6] + U[7] / T + U[8] * T
     C = U[3] + U[4] / (U[5] + T)
     eps1000 = U[0] * be.exp(U[1] * T + U[2] * T**2)

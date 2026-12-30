@@ -3,6 +3,7 @@ Unreleased
 - Fix ``fit_arrhenius_equation`` & ``fit_eyring_equation``: ``kerr`` was not used correctly as weights,
   the non-linear fit was not performed, and omitting ``kerr`` raised a TypeError (PR chempy#261 by @JRusak).
 - Use the corrected coefficients (Lund Myhre et al., 2003) in sulfuric_acid_density (PR chempy#260 by @Nezhinskiy).
+- Emit the missing warning for pressures above 5000 bar at 0-70 degC in water_permittivity (by @FilipNowakowicz).
 - theta- and zeta- rendred correctly (PR chempy#262 by @shijinkun).
 
 v0.10.2 (2026-09-19)
