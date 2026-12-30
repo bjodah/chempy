@@ -5,7 +5,12 @@ import math
 
 import pytest
 
-from ..eyring import eyring_equation, EyringParam, EyringParamWithUnits
+from ..eyring import (
+    eyring_equation,
+    EyringParam,
+    EyringParamWithUnits,
+    fit_eyring_equation,
+)
 from chempy.util.testing import requires
 from chempy.units import allclose, units_library, default_units as u, default_constants
 
@@ -76,3 +81,37 @@ def test_eyring_equation__scaled_units(constants, backend):
     prefactor = ep.kB_h_times_exp_dS_R(backend=backend, **kwargs)
     expected = EyringParam(42e3 * u.J / u.mol, 123 * u.J / u.mol / u.K)
     assert allclose(prefactor, expected.kB_h_times_exp_dS_R(**kwargs))
+
+
+@requires("numpy", "scipy")
+@pytest.mark.parametrize("linearized", [True, False])
+def test_fit_eyring_equation__kerr(linearized):
+    import numpy as np
+
+    dH, dS = 72e3, 61.4
+    T = np.array([280.0, 290.0, 300.0, 310.0, 320.0])
+    k = eyring_equation(dH, dS, T)
+    k[-1] *= 2  # outlier..
+    kerr = 0.01 * k
+    kerr[-1] = 100 * k[-1]  # ..with a large uncertainty
+
+    result = fit_eyring_equation(T, k, kerr, linearized=linearized)
+    dH_fit, dS_fit = result if linearized else result[0]
+    assert abs(dH_fit - dH) < 1e-3 * dH
+    assert abs(dS_fit - dS) < 1e-3 * dS
+
+
+@requires("numpy", "scipy")
+def test_fit_eyring_equation__nonlinear():
+    import numpy as np
+
+    T = np.array([280.0, 290.0, 300.0, 310.0, 320.0])
+    k = eyring_equation(72e3, 61.4, T) * np.array([1.01, 0.99, 1.005, 0.995, 1.01])
+
+    def ssr(dH, dS):
+        return np.sum((eyring_equation(dH, dS, T) - k) ** 2)
+
+    popt, pcov = fit_eyring_equation(T, k)
+    assert np.all(np.isfinite(pcov))
+    # The linearized fit minimizes the residuals of ln(k), not those of k:
+    assert ssr(*popt) < 0.9 * ssr(*fit_eyring_equation(T, k, linearized=True))
