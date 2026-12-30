@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 This module implements the density parameterisation of aqueous sulfuric acid
-of Myhre et al. from 1998.
+of Myhre et al. from 1998, with the corrected coefficients of Lund Myhre et al.
+from 2003.
 """
 
 import numpy as np
@@ -10,19 +11,21 @@ import warnings
 from ..util import NoConvergence
 
 
+# Coefficients from Table 3 in Lund Myhre et al. (2003), doi:10.1021/jp026576n, where
+# the authors correct the parametrization which they published in 1998.
 _data = np.array(
     [
-        [999.8426, 0.03345402, -0.005691304, 0, 0],
-        [547.2659, -5.300445, 0.01187671, 0.0005990008, 0],
-        [5262.95, 37.20445, 0.1201909, -0.004148594, 1.197973e-5],
-        [-62139.58, -287.767, -0.4064638, 0.01119488, 3.607768e-5],
-        [409029.3, 1270.854, 0.326971, -0.01377435, -2.633585e-5],
-        [-1596989, -3062.836, 0.1366499, 0.006373031, 0],
-        [3857411, 4083.714, -0.1927785, 0, 0],
-        [-5808064, -2844.401, 0, 0, 0],
-        [5301976, 809.1053, 0, 0, 0],
-        [-2682616, 0, 0, 0, 0],
-        [576428.8, 0, 0, 0, 0],
+        [999.8426, 334.5402e-4, -569.1304e-5, 0],
+        [547.2659, -518.8577e-2, 494.5427e-4, 276.4890e-7],
+        [526.295e1, 280.7578e-1, -181.8361e-3, -238.7870e-6],
+        [-621.3958e2, -188.7315, 417.9279e-3, 527.9089e-6],
+        [409.0293e3, 825.8149, -578.1934e-3, -475.173e-6],
+        [-159.6989e4, -202.6090e1, 431.4161e-3, 161.0615e-6],
+        [385.7411e4, 275.8426e1, -133.2525e-3, 0],
+        [-580.8064e4, -195.9292e1, 0, 0],
+        [530.1976e4, 567.1429, 0, 0],
+        [-268.2616e4, 0, 0, 0],
+        [576.4288e3, 0, 0, 0],
     ]
 )
 
@@ -52,7 +55,7 @@ def sulfuric_acid_density(w, T=None, T0=None, units=None, warn=True):
     Examples
     --------
     >>> print('%d' % sulfuric_acid_density(.5, 293))
-    1396
+    1395
 
     References
     ----------
@@ -61,6 +64,11 @@ def sulfuric_acid_density(w, T=None, T0=None, units=None, warn=True):
         J. Chem. Eng. Data, 1998, 43 (4), pp 617–622
         http://pubs.acs.org/doi/abs/10.1021/je980013g
         DOI: 10.1021/je980013g
+    C. E. Lund Myhre, D. H. Christensen, F. M. Nicolaisen, C. J. Nielsen
+        "Spectroscopic Study of Aqueous H2SO4 at Different Temperatures and Compositions:
+        Variations in Dissociation and Optical Properties"
+        J. Phys. Chem. A, 2003, 107 (12), pp 1979–1991
+        DOI: 10.1021/jp026576n (corrected coefficients, Table 3)
     """
     if units is None:
         K = 1
@@ -81,9 +89,9 @@ def sulfuric_acid_density(w, T=None, T0=None, units=None, warn=True):
             warnings.warn("Temperature is outside range (0-50 degC)")
         if np.any(w < 0.1) or np.any(w > 0.9):
             warnings.warn("Mass fraction is outside range (0.1-0.9)")
-    t_arr = np.array([float(t / K) ** j for j in range(5)]).reshape((1, 5))
+    t_arr = np.array([float(t / K) ** j for j in range(4)]).reshape((1, 4))
     w_arr = np.array([w ** i for i in range(11)]).reshape((11, 1))
-    return np.sum((t_arr * w_arr) * _data) * kg / m3  # Equation (2) in reference
+    return np.sum((t_arr * w_arr) * _data) * kg / m3  # Equation in Table 3 (2003)
 
 
 # bibtex format (generated at doi2bib.org):
@@ -99,6 +107,22 @@ reference = {
     "author": "Cathrine E. L. Myhre and Claus J. Nielsen and Ole W. Saastad",
     "title": "Density and Surface Tension of Aqueous H2{SO}4 at Low Temperature",
     "journal": r"Journal of Chemical {\&} Engineering Data",
+}
+
+reference_coefficients = {
+    "doi": "10.1021/jp026576n",
+    "url": "http://dx.doi.org/10.1021/jp026576n",
+    "year": 2003,
+    "publisher": "American Chemical Society ({ACS})",
+    "volume": 107,
+    "number": 12,
+    "pages": (1979, 1991),
+    "author": "C. E. Lund Myhre and D. H. Christensen and F. M. Nicolaisen and C. J. Nielsen",
+    "title": (
+        "Spectroscopic Study of Aqueous H2{SO}4 at Different Temperatures and"
+        " Compositions: Variations in Dissociation and Optical Properties"
+    ),
+    "journal": "The Journal of Physical Chemistry A",
 }
 
 
