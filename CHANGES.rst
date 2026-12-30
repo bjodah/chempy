@@ -4,6 +4,7 @@ Unreleased
   the non-linear fit was not performed, and omitting ``kerr`` raised a TypeError (PR chempy#261 by @JRusak).
 - Use the corrected coefficients (Lund Myhre et al., 2003) in sulfuric_acid_density (PR chempy#260 by @Nezhinskiy).
 - theta- and zeta- rendred correctly (PR chempy#262 by @shijinkun).
+- Fix ``pseudo_rev``: the initial product concentration ``prod`` was not included in the result (PR chempy#263 by @ChinmayShringi).
 
 v0.10.2 (2026-09-19)
 ====================
