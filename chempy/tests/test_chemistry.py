@@ -446,6 +446,25 @@ def test_balance_stoichiometry__simple():
 
 @requires("sympy", "pulp")
 @pytest.mark.parametrize("underdet", [False, None, True])
+@pytest.mark.parametrize(
+    "reac, prod",
+    [
+        ({"Fe0.947O": 3000, "O2": 394}, {"Fe3O4": 947}),
+        ({"ZrO2": 21, "Y2O3": 2}, {"Zr0.84Y0.16O1.92": 25}),
+        ({"YBa2Cu3O6.9": 5}, {"YBa2Cu3O6.5": 5, "O2": 1}),
+        (
+            {"K0.6Mg0.25Al2.3Si3.5O10(OH)2": 20, "H2O": 224},
+            {"K+": 12, "Mg+2": 5, "Al(OH)4-": 46, "H4SiO4": 70, "H+": 24},
+        ),
+    ],
+)
+def test_balance_stoichiometry__non_integer_subscripts(reac, prod, underdet):
+    result = balance_stoichiometry(set(reac), set(prod), underdetermined=underdet)
+    assert result == (reac, prod)
+
+
+@requires("sympy", "pulp")
+@pytest.mark.parametrize("underdet", [False, None, True])
 def test_balance_stoichiometry__impossible(underdet):
     try:
         from pulp import PulpSolverError
