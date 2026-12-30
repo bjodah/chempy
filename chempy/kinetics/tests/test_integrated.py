@@ -40,6 +40,15 @@ def test_pseudo_rev():
 
 
 @requires("sympy")
+def test_pseudo_rev__nonzero_prod():
+    f = pseudo_rev(t, kf, kb, prod, major, minor, backend=sympy)
+    subsd_prod = {**subsd, prod: one * 5}
+    assert (f.subs(t, 0) - prod).simplify() == 0
+    rate = major * kf * (minor - (f - prod)) - kb * f
+    assert (f.diff(t) - rate).subs(subsd_prod).simplify() == 0
+
+
+@requires("sympy")
 def test_binary_irrev():
     f = binary_irrev(t, kf, prod, major, minor, backend=sympy)
     dfdt = f.diff(t)
