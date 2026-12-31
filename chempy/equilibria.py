@@ -266,9 +266,14 @@ class EqSystem(ReactionSystem):
             if not precip
         ]
 
-    def _result_is_sane(self, init_concs, x, rtol=1e-9):
+    def _result_is_sane(self, init_concs, x, rtol=1e-9, atol=1e-14):
+        x = np.asarray(x, dtype=float)
+        if not np.all(np.isfinite(x)):
+            warnings.warn("Non-finite concentration")
+            return False
         sc_upper_bounds = np.array(self.upper_conc_bounds(init_concs))
-        neg_conc, too_much = np.any(x < 0), np.any(x > sc_upper_bounds * (1 + rtol))
+        neg_conc = np.any(x < -atol)
+        too_much = np.any(x > sc_upper_bounds * (1 + rtol) + atol)
         if neg_conc or too_much:
             if neg_conc:
                 warnings.warn("Negative concentration")
@@ -276,6 +281,64 @@ class EqSystem(ReactionSystem):
                 warnings.warn("Too much of at least one component")
             return False
         return True
+
+    def _zero_total_mask(self, init_concs):
+        """Mask of species which must have exactly zero concentration.
+
+        A species containing a component (composition key other than the
+        charge key 0) whose total amount in ``init_concs`` is zero cannot
+        be present at equilibrium, regardless of the equilibrium constants.
+        """
+        totals = {}
+        for conc, s_obj in zip(init_concs, self.substances.values()):
+            for comp, coeff in s_obj.composition.items():
+                if comp == 0:  # charge may be created (if compensated)
+                    continue
+                totals[comp] = totals.get(comp, 0.0) + coeff * conc
+        return np.array(
+            [
+                any(
+                    comp != 0 and coeff > 0 and totals.get(comp, 0.0) == 0.0
+                    for comp, coeff in s_obj.composition.items()
+                )
+                for s_obj in self.substances.values()
+            ]
+        )
+
+    def _root_zero_totals(self, init_concs, x0, mask, **kwargs):
+        """Solve with zero-total species removed, returning exact zeros.
+
+        ``kwargs`` are forwarded to :meth:`root` of the reduced system.
+        Reactions involving a removed species cannot proceed and are
+        dropped; the remaining reactions still describe the equilibrium
+        of the remaining species.
+        """
+        keep = ~mask
+        x = np.zeros(len(mask), dtype=float)
+        if not np.any(keep):
+            return x, {"success": True}, True
+        substances = [s for s, k in zip(self.substances.values(), keep) if k]
+        names = {s.name for s in substances}
+        rxns = [rxn for rxn in self.rxns if set(rxn.reac) | set(rxn.prod) <= names]
+        if not rxns:
+            x[keep] = np.asarray(init_concs, dtype=float)[keep]
+            return x, {"success": True}, self._result_is_sane(init_concs, x)
+        reduced = EqSystem(rxns, substances)
+        if x0 is not None:
+            x0 = self.as_per_substance_array(x0)[keep]
+        init_red = np.asarray(init_concs, dtype=float)[keep]
+        x_red, sol, sane = reduced.root(init_red, x0, **kwargs)
+        if not (sol["success"] and sane and np.all(np.isfinite(x_red))):
+            # The linear formulation divides by the (zero) initial
+            # concentrations of absent species; retry in log space,
+            # which handles the wide concentration ranges that remain.
+            if kwargs.get("NumSys", NumSysLog) != (NumSysLog,):
+                retry_kw = dict(kwargs, NumSys=(NumSysLog,))
+                x_retry, sol_retry, sane_retry = reduced.root(init_red, x0, **retry_kw)
+                if sol_retry["success"] and sane_retry:
+                    x_red, sol, sane = x_retry, sol_retry, sane_retry
+        x[keep] = x_red
+        return x, sol, sane and self._result_is_sane(init_concs, x)
 
     def _solve(
         self,
@@ -286,6 +349,12 @@ class EqSystem(ReactionSystem):
         **kwargs
     ):
         if isinstance(neqsys, str):
+            init_arr = self.as_per_substance_array(init_concs)
+            mask = self._zero_total_mask(init_arr)
+            if np.any(mask):
+                return self._root_zero_totals(
+                    init_arr, x0, mask, NumSys=NumSys, neqsys_type=neqsys, **kwargs
+                )
             neqsys = self.get_neqsys(
                 neqsys,
                 NumSys=NumSys,
@@ -319,6 +388,17 @@ class EqSystem(ReactionSystem):
         **kwargs
     ):
         init_concs = self.as_per_substance_array(init_concs)
+        if neqsys is None:
+            mask = self._zero_total_mask(init_concs)
+            if np.any(mask):
+                return self._root_zero_totals(
+                    init_concs,
+                    x0,
+                    mask,
+                    NumSys=NumSys,
+                    neqsys_type=neqsys_type,
+                    **kwargs
+                )
         params = np.concatenate(
             (init_concs, [float(elem) for elem in self.eq_constants()])
         )

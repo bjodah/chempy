@@ -144,3 +144,73 @@ def test_precipitate(NumSys):
         assert sol["success"] and sane
         assert x is not None
         assert np.allclose(x, np.asarray(final))
+
+
+def _get_extreme_eqsys():
+    # System from gh-156: 50 A = A50 (K=1e233), A50 + B = A50B (K=1e6)
+    species = [
+        Species("A", 0, composition={1: 1}),
+        Species("B", 0, composition={2: 1}),
+        Species("A50", 0, composition={1: 50}),
+        Species("A50B", 0, composition={1: 50, 2: 1}),
+    ]
+    return EqSystem(
+        [
+            Equilibrium({"A": 50}, {"A50": 1}, 1e233),
+            Equilibrium({"A50": 1, "B": 1}, {"A50B": 1}, 1e6),
+        ],
+        species,
+    )
+
+
+@requires("numpy")
+@pytest.mark.parametrize("NumSys", [(NumSysLin,), (NumSysLog,), (NumSysLog, NumSysLin)])
+@pytest.mark.parametrize("A0", [1e-9, 1e-3, 0.1])
+def test_root_zero_total(NumSys, A0):
+    # gh-190: a component with zero total must give exact zeros (and sane),
+    # not spurious ~1e-14..1e-50 concentrations or NaNs.
+    eqsys = _get_extreme_eqsys()
+    x, sol, sane = eqsys.root(
+        {"A": A0, "B": 0.0, "A50": 0.0, "A50B": 0.0}, NumSys=NumSys
+    )
+    assert sol["success"] and sane
+    assert x[1] == 0.0 and x[3] == 0.0
+    assert np.all(np.isfinite(x))
+    # mass balance for component 1 and the remaining equilibrium relation
+    assert np.isclose(x[0] + 50 * x[2], A0, rtol=1e-7, atol=0)
+    if x[0] > 0 and x[2] > 0:
+        assert np.isclose(np.log10(x[2]) - 50 * np.log10(x[0]), 233, atol=1e-6)
+
+
+@requires("numpy")
+def test_root_all_zero():
+    eqsys = _get_extreme_eqsys()
+    x, sol, sane = eqsys.root({"A": 0.0, "B": 0.0, "A50": 0.0, "A50B": 0.0})
+    assert sol["success"] and sane
+    assert np.all(x == 0.0)
+
+
+@requires("numpy")
+def test_root_zero_total_no_remaining_reactions():
+    species = [
+        Species("A", 0, composition={1: 1}),
+        Species("B", 0, composition={2: 1}),
+        Species("AB", 0, composition={1: 1, 2: 1}),
+    ]
+    eqsys = EqSystem([Equilibrium({"A": 1, "B": 1}, {"AB": 1}, 1e6)], species)
+    x, sol, sane = eqsys.root({"A": 1e-3, "B": 0.0, "AB": 0.0})
+    assert sol["success"] and sane
+    assert np.allclose(x, [1e-3, 0.0, 0.0])
+
+
+@requires("numpy")
+def test_result_is_sane_atol_and_nan():
+    eqsys = _get_extreme_eqsys()
+    init = eqsys.as_per_substance_array({"A": 1e-3, "B": 0.0, "A50": 0.0, "A50B": 0.0})
+    # solver-floor sized excess over a zero bound is sane ...
+    assert eqsys._result_is_sane(init, np.array([1e-3, 5e-15, 0.0, 0.0]))
+    # ... but a material excess, a material negative, or NaN is not
+    assert not eqsys._result_is_sane(init, np.array([1e-3, 1e-10, 0.0, 0.0]))
+    assert not eqsys._result_is_sane(init, np.array([-1e-10, 0.0, 0.0, 0.0]))
+    assert not eqsys._result_is_sane(init, np.array([np.nan, 0.0, 0.0, 0.0]))
+
